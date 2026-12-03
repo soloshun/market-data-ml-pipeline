@@ -11,7 +11,7 @@ Start with the [local daily notebook](../notebooks/01_historical_ingestion.ipynb
 | 2 | Schema drift and data quality | [SCHEMA_DRIFT.md](SCHEMA_DRIFT.md) | Warm-ups 4–5 and 7–8 |
 | 3 | Security in a pipeline | [SECURITY.md](SECURITY.md) | The scavenger hunt in §2 and its exercises |
 | 4 | Release to production: PR → `main` → Prefect Cloud | [DEPLOYMENT.md](DEPLOYMENT.md), [PR #2](https://github.com/soloshun/market-data-ml-pipeline/pull/2), the schedule change | Warm-ups 6, 9 and 10, then the assignment |
-| End-to-end ML lifecycle | Dataset, EDA, features, XGBoost and LightGBM, tuning | [ROADMAP.md](ROADMAP.md#sprint-2--end-to-end-ml-lifecycle), [MLOPS.md](MLOPS.md#features-to-try) | — |
+| End-to-end ML lifecycle | Dataset, EDA, features, CV and tuning, the model loop, then releasing the training and prediction flows | [ML session guide](INSTRUCTOR_ML_SESSION.md), [the notebook](../notebooks/02_ml_lifecycle.ipynb), [MLOPS.md](MLOPS.md) | [Labs 11–12](labs/README.md) |
 | Automations using MLflow | Tracking, registry, deployment strategies, scheduled prediction | [ROADMAP.md](ROADMAP.md#sprint-3--automations-using-mlflow), [MLOPS.md](MLOPS.md#deployment-strategies) | — |
 | Distributed vs single-thread compute | Spark, and pandas vs Polars | [ROADMAP.md](ROADMAP.md#sprint-4--distributed-vs-single-thread-compute), notebook Section 7 | — |
 | Optional: business dashboard | A Next.js dashboard built with AI coding agents | [ROADMAP.md](ROADMAP.md#sprint-5--business-dashboard-with-ai-coding-agents-optional) | — |

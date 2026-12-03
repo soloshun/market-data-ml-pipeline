@@ -67,6 +67,22 @@ Use it as a checklist. If you can explain a concept in your own words and point 
 | **Secrets management** | Credentials live in a vault, not in code | Prefect Secret block, GitHub secrets | [SECURITY.md](SECURITY.md) |
 | **Conventional Commits** | Commit messages that tools and humans can scan | Git history, [`AGENTS.md`](../AGENTS.md) | [conventionalcommits.org](https://www.conventionalcommits.org/) |
 
+### Machine learning lifecycle
+
+| Concept | In one line | Where | Go deeper |
+| --- | --- | --- | --- |
+| **Point-in-time correctness** | A training example may only use what was known at its checkpoint | `checkpoint_inputs` in [`ml/dataset.py`](../src/market_data/ml/dataset.py), notebook Section 5 | [MLOPS.md](MLOPS.md#what-is-known-at-a-checkpoint) |
+| **Training/serving skew** | Compute features with the same code for training and prediction | `add_model_features` in [`ml/features.py`](../src/market_data/ml/features.py) | [Google: rules of ML, rule 29](https://developers.google.com/machine-learning/guides/rules-of-ml) |
+| **Cyclical encoding** | Put hours and weekdays on a circle with sine and cosine | `hour_sin`, `hour_cos` in `ml/features.py`, notebook Section 5 | [MLOPS.md](MLOPS.md#why-time-needs-sine-and-cosine) |
+| **Correlation (Pearson, Spearman)** | Straight-line vs rank relationships, and redundant features | Notebook Section 5 | [Polars `corr`](https://docs.pola.rs/api/python/stable/reference/expressions/api/polars.corr.html) |
+| **Baselines** | A model must beat "predict zero" to be worth anything | Notebook Section 7 | [MLOPS.md](MLOPS.md#first-modelling-steps) |
+| **Time-ordered cross-validation** | Validate on the period after the training data, with a gap | `time_series_folds` in [`ml/train.py`](../src/market_data/ml/train.py) | [scikit-learn `TimeSeriesSplit`](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html) |
+| **Leakage** | A feature that peeks at the future makes scores look too good | Notebook Section 8 | [scikit-learn: common pitfalls](https://scikit-learn.org/stable/common_pitfalls.html) |
+| **Grid, random and Bayesian search** | Ways to choose settings, and what each costs in model fits | `tune` in `ml/train.py`, notebook Sections 9–10 | [scikit-learn: tuning](https://scikit-learn.org/stable/modules/grid_search.html), [Optuna](https://optuna.readthedocs.io/en/stable/) |
+| **Nested cross-validation** | An honest score for the whole "tune, then train" procedure | Notebook Section 11 | [scikit-learn nested CV example](https://scikit-learn.org/stable/auto_examples/model_selection/plot_nested_cross_validation_iris.html) |
+| **Model registry and production gate** | Record every training run, and promote only what passes written rules | [`ml/registry.py`](../src/market_data/ml/registry.py), `gate_decision` in [`flows/training.py`](../src/market_data/flows/training.py) | [MLOPS.md](MLOPS.md#the-production-gate) |
+| **Batch serving and late labels** | Forecast on a schedule, score when the answer arrives | [`flows/prediction.py`](../src/market_data/flows/prediction.py) | [MLOPS.md](MLOPS.md#monitoring-and-drift) |
+
 ## Part 2 · Important topics to read about next
 
 These aren't in the workshop code. Each one is a common interview topic and part of a working data engineer's job.

@@ -2,7 +2,7 @@
 
 **Time:** 75 minutes · **You will:** make your pipeline notice when the source changes shape, keep its dependencies safe, alert you when it fails, and write the runbook someone else would need to look after it.
 
-[All labs](README.md) · Previous: [Lab 9](lab-09-production.md) · Next: the [assignment](../STUDENT_ASSIGNMENT.md#part-2--build-your-own-pipeline), and the MLOps labs (coming)
+[All labs](README.md) · Previous: [Lab 9](lab-09-production.md) · Next: the [assignment](../STUDENT_ASSIGNMENT.md#part-2--build-your-own-pipeline), then [Lab 11](lab-11-ml-dataset.md)
 
 ## Why it matters
 
@@ -215,4 +215,4 @@ More fixes: [lab troubleshooting](troubleshooting.md#lab-10--hardening).
 
 ## What's next
 
-You've built, deployed and hardened your own pipeline. The **MLOps labs** pick up from your Gold table. You'll define a prediction target, train and track models, and put one into production with the same CI/CD discipline. See [Coming next](README.md#coming-next-mlops-labs).
+You've built, deployed and hardened your own pipeline. The **MLOps labs** pick up from your Gold table. You'll define a prediction target, train and track models, and put one into production with the same CI/CD discipline. Start with [Lab 11](lab-11-ml-dataset.md).

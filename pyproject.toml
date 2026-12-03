@@ -29,6 +29,12 @@ dev = [
     "pytest>=8,<10",
     "ruff>=0.11,<1",
 ]
+ml = [
+    "lightgbm>=4.6,<5",
+    "optuna>=4.2,<5",
+    "scikit-learn>=1.6,<2",
+    "xgboost>=3,<4",
+]
 notebook = [
     "ipykernel>=6.29,<8",
     "matplotlib>=3.9,<4",

@@ -77,7 +77,7 @@ CI runs on pull requests into `main`, pushes to `main` and manual runs. It does 
 Supabase is UI-first, so these steps use the dashboard.
 
 1. Sign in to the [Supabase Dashboard](https://supabase.com/dashboard). Click **New project**, choose your organization, a name and a region, and set a database password. Save the password privately, because you'll need it for the connection URI. Click **Create new project**.
-2. When the project is ready, open **SQL Editor → New query**. Paste the full contents of [`sql/schema.sql`](../sql/schema.sql) and click **Run**. This creates the daily and hourly Silver and Gold tables in a `market_data` schema. The script is safe to rerun. If you set up an earlier version, rerun it to add any new tables or columns, such as the hourly tables or `hourly_prices._rescued_data`.
+2. When the project is ready, open **SQL Editor → New query**. Paste the full contents of [`sql/schema.sql`](../sql/schema.sql) and click **Run**. This creates the daily and hourly Silver and Gold tables, and the ML registry and forecast tables, in a `market_data` schema. The script is safe to rerun. If you set up an earlier version, rerun it to add any new tables or columns, such as the hourly tables or `hourly_prices._rescued_data`.
 3. Click **Connect** in the project header. Under connection string, select **URI**, then **Session pooler**, which works over IPv4. Copy the string.
 4. Replace the password placeholder with your database password. Percent-encode special characters, for example `@` becomes `%40` and `#` becomes `%23`. Keep the host, port and username exactly as shown.
 5. Add `sslmode=require`. Append `?sslmode=require` if the URI has no `?`, or `&sslmode=require` if it already has parameters. You'll paste this URI into Prefect in the next section. Don't save it anywhere in the repository.
@@ -254,6 +254,61 @@ You can still start a manual run while the schedule is paused. When you resume, 
 
 > **Instructor note:** pause the hourly schedule after the December trial so the free tiers aren't used between cohorts.
 
+## 8. Release the ML flows
+
+Two more deployments run on the same work pool and read the same Silver table. The [ML lifecycle notebook](../notebooks/02_ml_lifecycle.ipynb) explains every step they take, and [MLOPS.md](MLOPS.md#where-the-model-lives-local-vs-production) explains the design.
+
+| Deployment | Flow | Schedule (Africa/Accra = UTC) | What it does |
+| --- | --- | --- | --- |
+| `model-training/weekly-training` | [`flows/training.py`](../src/market_data/flows/training.py) | `0 2 * * 6`, Saturday 02:00 | Tunes XGBoost and LightGBM with Optuna and time-ordered K-fold, then sends the winner's **hyperparameters** through the [production gate](MLOPS.md#the-production-gate) into `market_data.model_registry` |
+| `return-forecast/six-hour-forecast` | [`flows/prediction.py`](../src/market_data/flows/prediction.py) | `10 */6 * * 1-5`, 10 minutes after ingestion | Retrains with the champion's settings, forecasts each new checkpoint into `market_data.hourly_forecasts`, backfills missed checkpoints, and scores forecasts whose target bar has arrived |
+
+### Release them (the live class demo)
+
+1. **Change the database first.** In Supabase **SQL Editor**, rerun the full [`sql/schema.sql`](../sql/schema.sql). It's additive: it creates `model_registry` and `hourly_forecasts` and leaves the existing tables alone. Check:
+
+   ```sql
+   SELECT to_regclass('market_data.model_registry') AS registry,
+          to_regclass('market_data.hourly_forecasts') AS forecasts;
+   ```
+
+   Schema first, code second. Merged code that writes to a table that doesn't exist yet would fail its first run.
+2. **Merge the PR** into `main` once **checks** is green. The **deploy** job now registers three deployments. It installs the `ml` dependency group first, because Prefect imports each flow to read its parameters.
+3. **Check Prefect Cloud → Deployments.** `weekly-training` and `six-hour-forecast` appear, with the commit SHA as their version and their schedules active.
+4. **Train once now** instead of waiting for Saturday. **Quick run** on `weekly-training`, or:
+
+   ```sh
+   uv run --locked prefect deployment run 'model-training/weekly-training' --watch
+   ```
+
+   The first run takes a few minutes while the worker installs the ML libraries. Then the logs show each library's cross-validated MAE and the gate's decision, for example `Promoted: MAE 0.6976 passed both gates (zero baseline 0.6873, no champion yet).`
+5. **Forecast once now.** Quick run on `six-hour-forecast`. The first run backfills the last seven days of checkpoints. A second run writes nothing new, because every checkpoint already has a forecast.
+6. **Look at the results** in SQL Editor:
+
+   ```sql
+   SELECT model_id, model_family, status, decision, hyperparameters, metrics->>'gate_candidate_mae' AS gate_mae
+   FROM market_data.model_registry ORDER BY model_id DESC;
+
+   SELECT checkpoint_utc, model_id, round(predicted_return_pct::numeric, 3) AS predicted,
+          round(actual_return_pct::numeric, 3) AS actual, backfilled
+   FROM market_data.hourly_forecasts ORDER BY checkpoint_utc DESC LIMIT 12;
+   ```
+
+7. **Watch the gate reject.** Custom-run `weekly-training` with `baseline_tolerance` set to `-0.05` (the candidate must beat "predict zero" by 5 %). The new row has `status = 'rejected'` and the reason, and the champion keeps running.
+
+### Rehearse locally first
+
+Load real bars into local SQLite, then run both flows against it, with the [local Prefect profile](../README.md#prefect-ui-and-local-daily-schedule) active:
+
+```sh
+uv sync --locked --group ml
+uv run market-data hourly --source yfinance   # first run loads 365 days of hourly bars
+uv run market-data train
+uv run market-data forecast
+```
+
+`market-data train --trials 5` is quicker for a rehearsal.
+
 ## Release checklist
 
 - [ ] `sql/schema.sql` has been run in the Supabase project the URI points to
@@ -264,6 +319,7 @@ You can still start a manual run while the schedule is paused. When you resume, 
 - [ ] The deployment version in Prefect matches the commit SHA on `main`
 - [ ] The fixture preview run shows 12 Silver and 12 Gold rows
 - [ ] A live run fills `hourly_prices` and `hourly_features` with equal counts
+- [ ] `model_registry` has one `champion` row after the first training run, and `hourly_forecasts` fills after the first forecast run
 
 If something fails, see [Troubleshooting](TROUBLESHOOTING.md).
 
