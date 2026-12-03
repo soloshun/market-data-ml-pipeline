@@ -32,8 +32,10 @@ Each lab works the same way:
 | [8 · Orchestrate it](lab-08-orchestrate.md) | Add retries, catch-up, backfill and a schedule | 75 min | Watermarks, overlap, backfill, retries |
 | [9 · Go to production](lab-09-production.md) | Run on a schedule in the cloud, released by CI | 2 h | PostgreSQL, secrets, CI/CD, protected `main` |
 | [10 · Harden and hand over](lab-10-harden.md) | Handle schema drift, audit dependencies, write a runbook | 75 min | Schema drift, dependency audit, alerts, runbook |
+| [11 · From Gold to a model-ready dataset](lab-11-ml-dataset.md) | Frame a prediction, build examples, explore, split by time, score baselines | 75 min | Problem framing, target leakage, EDA, Pearson correlation, cyclical time, baselines |
+| [12 · Cross-validate, tune and pick a model](lab-12-tune-and-select.md) | Tune several models in one loop and keep the champion's settings | 90 min | Time-series K-fold, fit counts, grid vs random vs Bayesian search, nested CV, test once |
 
-**Total:** about 11 hours. Most students spread it over two or three weeks.
+**Total:** about 11 hours for the pipeline (Labs 0–10), plus about 3 hours for the first ML labs. Most students spread it over two or three weeks.
 
 ## Before you start
 
@@ -52,19 +54,17 @@ At the end of Lab 10 you have:
 
 That is also most of the [assignment](../STUDENT_ASSIGNMENT.md#part-2--build-your-own-pipeline). Lab 10 maps each rubric line to the lab that covers it.
 
-## Coming next: MLOps labs
+## Coming next: more MLOps labs
 
-The labs continue when the course moves to machine learning. They will build on the pipeline you finished here.
+Labs 11 and 12 turn your Gold table into a dataset and a tuned model. The next labs build on them:
 
 | Lab | Topic | Course session |
 | --- | --- | --- |
-| 11 | Explore your Gold data and define a prediction target | End-to-end ML lifecycle |
-| 12 | Time-aware train and test splits, and a baseline model | End-to-end ML lifecycle |
-| 13 | Track experiments and tune a model with MLflow and Optuna | Automations using MLflow |
+| 13 | Track experiments and register models with MLflow | Automations using MLflow |
 | 14 | Retrain on a schedule, gate releases, and serve predictions | Automations using MLflow |
 | 15 | Run the same work on a cluster | Distributed vs single-thread compute |
 
-Until then, the [MLOps kickoff](../MLOPS.md) and the [roadmap](../ROADMAP.md) show where we are heading.
+Until then, the [ML lifecycle notebook](../../notebooks/02_ml_lifecycle.ipynb), the [MLOps kickoff](../MLOPS.md) and the [roadmap](../ROADMAP.md) show where we are heading.
 
 ## Getting help
 
