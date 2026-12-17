@@ -34,8 +34,9 @@ Each lab works the same way:
 | [10 · Harden and hand over](lab-10-harden.md) | Handle schema drift, audit dependencies, write a runbook | 75 min | Schema drift, dependency audit, alerts, runbook |
 | [11 · From Gold to a model-ready dataset](lab-11-ml-dataset.md) | Frame a prediction, build examples, explore, split by time, score baselines | 75 min | Problem framing, target leakage, EDA, Pearson correlation, cyclical time, baselines |
 | [12 · Cross-validate, tune and pick a model](lab-12-tune-and-select.md) | Tune several models in one loop and keep the champion's settings | 90 min | Time-series K-fold, fit counts, grid vs random vs Bayesian search, nested CV, test once |
+| [13 · Track, register and load models with MLflow](lab-13-mlflow.md) | Run MLflow locally: nested tuning runs, a packaged model, a `@champion` alias | 60 min | Experiment tracking, nested runs, model packaging, model registry, serving |
 
-**Total:** about 11 hours for the pipeline (Labs 0–10), plus about 3 hours for the first ML labs. Most students spread it over two or three weeks.
+**Total:** about 11 hours for the pipeline (Labs 0–10), plus about 4 hours for the ML labs (11–13). Most students spread it over two or three weeks.
 
 ## Before you start
 
@@ -56,11 +57,10 @@ That is also most of the [assignment](../STUDENT_ASSIGNMENT.md#part-2--build-you
 
 ## Coming next: more MLOps labs
 
-Labs 11 and 12 turn your Gold table into a dataset and a tuned model. The next labs build on them:
+Labs 11–13 turn your Gold table into a dataset, a tuned model and a registered champion. The next labs build on them:
 
 | Lab | Topic | Course session |
 | --- | --- | --- |
-| 13 | Track experiments and register models with MLflow | Automations using MLflow |
 | 14 | Retrain on a schedule, gate releases, and serve predictions | Automations using MLflow |
 | 15 | Run the same work on a cluster | Distributed vs single-thread compute |
 

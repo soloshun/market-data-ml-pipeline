@@ -2,7 +2,7 @@
 
 **Time:** 90 minutes · **You will:** score models with time-ordered K-fold cross-validation, count the training runs before you start one, tune several model families in one loop with Bayesian search, pick a winner by a rule written in advance, test it once, and keep its settings.
 
-[All labs](README.md) · Previous: [Lab 11](lab-11-ml-dataset.md) · Next: Lab 13, MLflow (coming)
+[All labs](README.md) · Previous: [Lab 11](lab-11-ml-dataset.md) · Next: [Lab 13](lab-13-mlflow.md)
 
 ## Why it matters
 
