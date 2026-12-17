@@ -260,6 +260,7 @@ To rehearse the hourly flow locally, run `uv run market-data hourly`. It loads 1
 | --- | --- | --- |
 | [Theory slides](https://gamma.app/docs/Theory-Working-Pipeline-s6v9hogx9py3t3s) | Everyone | Data engineering foundations, before the code |
 | [Session recordings](#session-recordings) | Everyone | Videos of the live code walkthroughs, on Google Drive |
+| [MLflow notebook](notebooks/03_mlflow.ipynb) · [MLflow session guide](docs/INSTRUCTOR_MLFLOW_SESSION.md) | Everyone · instructors | Experiment tracking, nested tuning runs, model packaging, the registry and serving, on the same gold data |
 | [Roadmap](docs/ROADMAP.md) | Everyone | What's done, and the plan for the ML lifecycle, MLflow and compute lectures |
 | [Architecture](docs/ARCHITECTURE.md) | Everyone | Layers, reading order, transactions, the hourly design |
 | [Schema drift](docs/SCHEMA_DRIFT.md) | Everyone | Kinds of drift; rescue, fail fast, quarantine, evolve |

@@ -31,6 +31,7 @@ dev = [
 ]
 ml = [
     "lightgbm>=4.6,<5",
+    "mlflow>=3,<4",
     "optuna>=4.2,<5",
     "scikit-learn>=1.6,<2",
     "xgboost>=3,<4",
