@@ -433,6 +433,93 @@ Then give it to a classmate, as [Lab 10 Part D](lab-10-harden.md#part-d--write-t
 
 ---
 
+## Lab 11 · From Gold to a model-ready dataset
+
+Add this to your project context for the ML labs:
+
+```text
+For the ML labs I also use scikit-learn and optuna, in a uv dependency group called "ml"
+(uv add --group ml ..., uv run --group ml ...). My data is a time series: never shuffle it,
+and never let a feature use information from after the moment of prediction.
+```
+
+### Frame the prediction
+
+```text
+Here is a sample of my Gold table (10 rows) and what each column means:
+[PASTE]
+
+Suggest 3 prediction questions I could answer with this data. For each, give:
+the target column and how far ahead it is, when the prediction would be made,
+the metric (MAE, accuracy, ...), and the simplest honest baseline to beat.
+Then tell me which one is best for a first model and why.
+```
+
+### Draft build_examples and its tests
+
+```text
+Here is my dataset.py from the Lab 11 example, and my Gold table's columns:
+[PASTE]
+
+Adapt build_examples to predict [TARGET] [HOW FAR AHEAD] for my data, with polars 2.
+Rules: only the target may look ahead; a gap in my data must never become a target;
+add one cyclical (sin/cos) time feature if my data has a cycle.
+Then write pytest tests that would FAIL if a feature looked ahead or a gap became a target.
+Explain each line that uses shift or over.
+```
+
+### Read my EDA
+
+```text
+Here is describe() and the Pearson correlation table for my dataset:
+[PASTE]
+
+1. Which values look like pipeline bugs rather than real data?
+2. Which features are probably redundant with each other?
+3. What can Pearson correlation NOT tell me here?
+Keep it short and don't invent columns I don't have.
+```
+
+---
+
+## Lab 12 · Cross-validate, tune and pick a model
+
+### Check my fit count
+
+```text
+I will tune [N] models with Optuna, [TRIALS] trials each, using TimeSeriesSplit(n_splits=[K]),
+then train the chosen settings once on all training data.
+[If nested: inside an outer TimeSeriesSplit(n_splits=[K_OUTER]).]
+
+Show the number of model fits step by step. Then estimate the run time if one fit
+takes [SECONDS] seconds. Don't run anything, just do the maths.
+```
+
+### Add a model to the loop
+
+```text
+Here is my tune.py from Lab 12:
+[PASTE]
+
+Add [XGBoost / LightGBM / another regressor] to make_model and suggest, with a sensible
+search space for about [NUMBER] training rows. Use an absolute-error objective if the
+library has one. Explain each setting in the search space and why its range is reasonable.
+```
+
+### Review my selection and test
+
+```text
+Here are my CV results per model (mean and std MAE), my selection rule, and my test MAE
+next to my baselines:
+[PASTE]
+
+1. Did I follow my rule, and did I use the test set only once?
+2. Is the winner's advantage bigger than the CV spread?
+3. Write 3 honest sentences for my README about the result.
+```
+
+---
+
 ## When the AI is wrong
 
 It will be, sometimes. Typical signs, and what to do:
@@ -442,6 +529,7 @@ It will be, sometimes. Typical signs, and what to do:
 | `Deployment.build_from_flow`, `prefect deployment build`, `prefect agent start` | Prefect 2 code | Remind it: *"Use Prefect 3 only."* Compare with the lab's example |
 | `pl.read_json(...).apply(...)`, `with_column`, `groupby` | Old Polars names | Remind it: *"Use polars 2 (`map_elements`, `with_columns`, `group_by`)."* |
 | `pip install …` or `requirements.txt` | It doesn't know you use uv | `uv add PACKAGE` instead |
+| `train_test_split(..., shuffle=True)` or `KFold` on time series | It treats your data as unordered | Remind it: *"Time series: split by date, use `TimeSeriesSplit`."* |
 | An API URL or field that doesn't exist | It made it up | Check the source's docs and try the URL with curl |
 | Tests that pass but test nothing | The test only checks its own fake | Break your code on purpose. The test should fail |
 | A password or key written into the code | It took a shortcut | Move it to `.env` (local) or a Secret block (cloud) |

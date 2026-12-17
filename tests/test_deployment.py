@@ -12,9 +12,13 @@ from market_data.cli import make_parser
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_managed_pool_pins_match_the_lockfile():
+@pytest.mark.parametrize(
+    "deployment",
+    yaml.safe_load((ROOT / "prefect.yaml").read_text())["deployments"],
+    ids=lambda deployment: deployment["name"],
+)
+def test_managed_pool_pins_match_the_lockfile(deployment):
     """The Managed pool installs prefect.yaml's pins, so they must match uv.lock."""
-    deployment = yaml.safe_load((ROOT / "prefect.yaml").read_text())["deployments"][0]
     job = deployment["work_pool"]["job_variables"]
     locked = {
         package["name"]: package["version"]
@@ -27,6 +31,15 @@ def test_managed_pool_pins_match_the_lockfile():
 
     python = (ROOT / ".python-version").read_text().strip()
     assert job["image"].endswith(f"python{python}")
+
+
+def test_ml_deployments_install_every_library_their_flows_import():
+    deployments = yaml.safe_load((ROOT / "prefect.yaml").read_text())["deployments"]
+    for deployment in deployments[1:]:
+        names = {
+            pin.split("==")[0] for pin in deployment["work_pool"]["job_variables"]["pip_packages"]
+        }
+        assert {"scikit-learn", "xgboost", "lightgbm", "optuna", "numpy"} <= names
 
 
 def test_hourly_command_accepts_one_database_mode():

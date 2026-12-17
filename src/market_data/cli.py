@@ -35,6 +35,18 @@ def make_parser() -> argparse.ArgumentParser:
     hourly_database.add_argument(
         "--require-db", action="store_true", help="Use PostgreSQL from DATABASE_URL."
     )
+    train = commands.add_parser(
+        "train", help="Tune models and send the best settings through the production gate"
+    )
+    train.add_argument("--trials", type=int, default=30, help="Optuna trials per library.")
+    forecast = commands.add_parser("forecast", help="Forecast recent checkpoints and score them")
+    for command in (train, forecast):
+        command.add_argument(
+            "--symbol", default=config.LIVE_SYMBOL, help="Ticker with stored hourly bars."
+        )
+        command.add_argument(
+            "--require-db", action="store_true", help="Use PostgreSQL from DATABASE_URL."
+        )
     for name, help_text in [
         ("run", "Ingest a bounded window and print a feature preview"),
         ("backfill", "Re-ingest an explicit historical window"),
@@ -97,6 +109,22 @@ def run_command(args: argparse.Namespace) -> int:
     Returns:
         Zero after the command completes successfully.
     """
+    if args.command == "train":
+        # Imported here so the data commands work without the ml dependency group.
+        from market_data.flows.training import train_return_model
+
+        result = train_return_model(
+            n_trials=args.trials, symbol=args.symbol, require_db=args.require_db
+        )
+        print(f"Model {result['model_id']} is {result['status']}. {result['decision']}")
+        return 0
+
+    if args.command == "forecast":
+        from market_data.flows.prediction import forecast_returns
+
+        print(forecast_returns(symbol=args.symbol, require_db=args.require_db))
+        return 0
+
     if args.command == "hourly":
         prices = ingest_hourly_gold(
             source=args.source,

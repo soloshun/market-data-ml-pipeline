@@ -38,3 +38,52 @@ deployments:
       - cron: "0 */6 * * 1-5"
         timezone: Africa/Accra
         active: true # Pause in Prefect after the classroom trial.
+
+  # Machine learning. Both flows read Silver from Supabase and use the ml libraries too.
+  - name: weekly-training
+    version: "{{ $PREFECT_CODE_REVISION }}"
+    entrypoint: market_data/flows/training.py:train_return_model
+    description: Tune XGBoost and LightGBM, then promote the winner's settings through the gate.
+    parameters:
+      database_secret_block: market-data-supabase-url
+    work_pool:
+      name: market-data-ml
+      job_variables:
+        image: prefecthq/prefect:3-python3.12
+        pip_packages: &ml_packages
+          - prefect==3.9.2
+          - polars==1.44.2
+          - pandas==3.1.1
+          - "psycopg[binary]==3.3.8"
+          - pyarrow==26.0.1
+          - python-dotenv==1.2.4
+          - tzdata==2026.6
+          - yfinance==1.8.0
+          - curl-cffi==0.17.0
+          - numpy==2.5.4
+          - scikit-learn==1.9.1
+          - xgboost==3.4.1
+          - lightgbm==4.7.0
+          - optuna==4.9.0
+    concurrency_limit: 1
+    schedules:
+      - cron: "0 2 * * 6" # Saturday 02:00, while the market is closed
+        timezone: Africa/Accra
+        active: true
+
+  - name: six-hour-forecast
+    version: "{{ $PREFECT_CODE_REVISION }}"
+    entrypoint: market_data/flows/prediction.py:forecast_returns
+    description: Forecast the next six hours at each checkpoint and score earlier forecasts.
+    parameters:
+      database_secret_block: market-data-supabase-url
+    work_pool:
+      name: market-data-ml
+      job_variables:
+        image: prefecthq/prefect:3-python3.12
+        pip_packages: *ml_packages
+    concurrency_limit: 1
+    schedules:
+      - cron: "10 */6 * * 1-5" # 10 minutes after each hourly ingestion run
+        timezone: Africa/Accra
+        active: true

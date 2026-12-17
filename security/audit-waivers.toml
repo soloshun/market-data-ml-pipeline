@@ -23,3 +23,39 @@
 # approved_on = 2026-11-13
 # expires = 2027-02-11
 # until_fixed = false
+
+[[waiver]]
+id = "PYSEC-2026-4403"
+package = "orjson"
+reason = "No fixed orjson release yet (hash collisions in orjson.loads()). orjson comes in through Prefect, which only serializes its own API payloads; we never pass untrusted JSON to orjson directly."
+approved_by = "soloshun"
+approved_on = 2026-12-17
+expires = 2027-03-17
+until_fixed = true
+
+[[waiver]]
+id = "PYSEC-2026-4404"
+package = "orjson"
+reason = "No fixed orjson release yet (heap buffer overflow in orjson.dumps() with strings followed by numbers). orjson comes in through Prefect, which only serializes its own API payloads; we never pass untrusted JSON to orjson directly."
+approved_by = "soloshun"
+approved_on = 2026-12-17
+expires = 2027-03-17
+until_fixed = true
+
+[[waiver]]
+id = "PYSEC-2026-4405"
+package = "orjson"
+reason = "No fixed orjson release yet (use-after-free in orjson.loads() on a released memoryview). orjson comes in through Prefect, which only serializes its own API payloads; we never pass untrusted JSON to orjson directly."
+approved_by = "soloshun"
+approved_on = 2026-12-17
+expires = 2027-03-17
+until_fixed = true
+
+[[waiver]]
+id = "PYSEC-2026-4406"
+package = "orjson"
+reason = "No fixed orjson release yet (heap buffer overflow in orjson.dumps() when closing nested arrays). orjson comes in through Prefect, which only serializes its own API payloads; we never pass untrusted JSON to orjson directly."
+approved_by = "soloshun"
+approved_on = 2026-12-17
+expires = 2027-03-17
+until_fixed = true

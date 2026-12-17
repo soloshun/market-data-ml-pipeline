@@ -35,7 +35,7 @@ jobs:
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
         with:
           version: "0.11.17"
-      - run: uv sync --locked
+      - run: uv sync --locked --group ml
       - name: Check that local environment files are untracked
         run: |
           if git ls-files | grep -E '(^|/)\.env(\..*)?$' | grep -vE '(^|/)\.env\.example$'; then
@@ -70,7 +70,7 @@ jobs:
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
         with:
           version: "0.11.17"
-      - run: uv sync --locked --no-dev
+      - run: uv sync --locked --no-dev --group ml
       - name: Register this commit with Prefect Cloud
         working-directory: src
         env:
@@ -87,5 +87,5 @@ jobs:
             echo "::error::Set the PREFECT_API_KEY GitHub Actions secret."
             exit 1
           fi
-          uv run --locked --no-dev prefect deploy --prefect-file ../prefect.yaml \
-            --name hourly-gold-bars --no-prompt
+          uv run --locked --no-dev --group ml prefect deploy --prefect-file ../prefect.yaml \
+            --name hourly-gold-bars --name weekly-training --name six-hour-forecast --no-prompt

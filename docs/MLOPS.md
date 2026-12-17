@@ -11,11 +11,12 @@ The local notebook teaches ingestion with a synthetic daily fixture. The MLOps l
 | Every weekday at (Africa/Accra = UTC) | Flow | Status |
 | --- | --- | --- |
 | 00:00, 06:00, 12:00, 18:00 | `hourly-ingestion` loads completed bars into Silver and Gold | Live since [PR #2](https://github.com/soloshun/market-data-ml-pipeline/pull/2), which moved it from 06:00 and 12:00 daily to this cadence |
-| About 15 minutes later | A prediction flow loads the current champion model, reads the latest Gold row and forecasts the next six hours | MLOps sessions |
-| Six hours after each forecast | A scoring step stores the actual return next to the forecast | MLOps sessions |
-| Saturday 02:00 (`0 2 * * 6`), market closed | A training flow tunes XGBoost and LightGBM, keeps the better one, and sends it through the [production gate](#the-production-gate) | MLOps sessions |
+| 10 minutes later (`10 */6 * * 1-5`) | `return-forecast` retrains with the champion's settings, forecasts each new checkpoint, backfills missed ones, and scores earlier forecasts whose target bar has arrived | [`flows/prediction.py`](../src/market_data/flows/prediction.py), deployment `six-hour-forecast` |
+| Saturday 02:00 (`0 2 * * 6`), market closed | `model-training` tunes XGBoost and LightGBM, keeps the better one, and sends its settings through the [production gate](#the-production-gate) | [`flows/training.py`](../src/market_data/flows/training.py), deployment `weekly-training` |
 
-The 15-minute gap gives ingestion time to finish. A sturdier design triggers the prediction flow when ingestion **completes**, using a Prefect automation or a deployment trigger, instead of guessing a delay. Comparing the two designs makes a good class discussion.
+The training walkthrough is the [ML lifecycle notebook](../notebooks/02_ml_lifecycle.ipynb). Its last section maps each step to these flows.
+
+The 10-minute gap gives ingestion time to finish. A sturdier design triggers the prediction flow when ingestion **completes**, using a Prefect automation or a deployment trigger, instead of guessing a delay. Comparing the two designs makes a good class discussion.
 
 ## Start with a read-only query
 
@@ -46,34 +47,35 @@ Historical training examples need both an eligible input bar and the exact targe
 
 ## Where the model lives: local vs production
 
-In class we use MLflow the way most tutorials do. In production we copy MLflow's ideas into Supabase, because a Prefect Managed worker has no MLflow server and its disk disappears after each run. This is the same reason the Cloud ingestion flow skips Bronze.
+In class we use MLflow the way most tutorials do, on your laptop. In production we copy MLflow's core idea into one Supabase table, because a Prefect Managed worker has no MLflow server and its disk disappears after each run. This is the same reason the Cloud ingestion flow skips Bronze.
 
 | | Local, in class | Production, in Prefect Cloud |
 | --- | --- | --- |
-| Experiment tracking | MLflow with a SQLite backend (`mlflow.db`) and a local artifacts folder | One row per training run in `market_data.model_registry` |
-| What is saved | The MLflow model, its parameters and metrics | The **trained model as JSON**, plus hyperparameters, feature list, metrics and git commit |
+| Experiment tracking | The notebook's run log now; MLflow with a SQLite backend next week | One row per training run in `market_data.model_registry` |
+| What is saved | The trained model as text ([notebook Section 14](../notebooks/02_ml_lifecycle.ipynb)), later the MLflow model | The **winning hyperparameters**, the feature list, metrics, the gate's decision and the git commit |
 | Which model runs | The MLflow alias `champion` | The row whose `status` is `champion` |
-| Who promotes | You, after comparing runs in the MLflow UI | The weekly training flow, through the production gate |
+| Who promotes | You, after comparing runs | The weekly training flow, through the production gate |
 | Training cadence | When you run the notebook | Weekly, on Saturday |
 
-**Why save the trained model and not just the parameters?** Hyperparameters such as `max_depth=4` are the *recipe*. The trained trees are the *result*. With only the recipe, the prediction flow would have to retrain every six hours, and it might get a slightly different model each time. Both libraries can save a trained model as text: XGBoost as JSON (`model.get_booster().save_raw("json")`) and LightGBM as a model string (`model.booster_.model_to_string()`). A few hundred shallow trees fit comfortably in a `text` column. The prediction flow loads that exact model, so you **deploy exactly what you tested**.
+**Why keep only the hyperparameters?** Hyperparameters such as `max_depth=4` are the *recipe*. The trained trees are the *result*. Storing the recipe keeps production simple: no model files to host, version or clean up. The cost is that the prediction flow **retrains with the champion's settings before every forecast**. On two years of hourly gold that takes well under a second, so it's a good trade here. It also means each forecast uses the newest data.
 
-A sketch of the table, to finish in class:
+The trade-off is worth discussing in class. Retraining at prediction time can give a slightly different model than the one the gate scored, and it doesn't scale to models that take hours to train. Teams then store the trained model itself, as text in a column or as an artifact in MLflow's registry, and *deploy exactly what they tested*. Next week's MLflow session shows that version.
+
+The table, in [`sql/schema.sql`](../sql/schema.sql):
 
 ```sql
 CREATE TABLE IF NOT EXISTS market_data.model_registry (
-    model_id bigserial PRIMARY KEY,
-    model_name text NOT NULL,                -- the forecast, for example 'gc_6h_return'
-    model_family text NOT NULL CHECK (model_family IN ('xgboost', 'lightgbm')),
+    model_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    model_name text NOT NULL,                -- the forecast: 'gc_6h_return'
+    model_family text NOT NULL,              -- xgboost, lightgbm, ...
     trained_at timestamptz NOT NULL DEFAULT now(),
-    train_start_utc timestamptz NOT NULL,    -- the data the model learned from
+    train_start_utc timestamptz NOT NULL,    -- the data the settings were tuned on
     train_end_utc timestamptz NOT NULL,
-    gate_start_utc timestamptz NOT NULL,     -- the window the gate scored it on
+    gate_start_utc timestamptz NOT NULL,     -- the window the gate scored them on
     feature_columns jsonb NOT NULL,          -- order matters at prediction time
-    hyperparameters jsonb NOT NULL,          -- the best Optuna trial
-    metrics jsonb NOT NULL,                  -- cv, candidate, champion and baseline MAE
-    model_text text NOT NULL,                -- the trained model, saved by its library
-    library_version text NOT NULL,           -- load with the same version
+    hyperparameters jsonb NOT NULL,          -- the best Optuna trial: the recipe
+    metrics jsonb NOT NULL,                  -- CV, gate, champion and baseline MAE, the leaderboard
+    library_version text NOT NULL,           -- train with the same version
     code_revision text NOT NULL,             -- git commit of the training code
     status text NOT NULL CHECK (status IN ('champion', 'rejected', 'retired')),
     decision text NOT NULL                   -- why the gate accepted or rejected it
@@ -84,28 +86,32 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_champion_per_model
     ON market_data.model_registry (model_name) WHERE status = 'champion';
 ```
 
-Rejected models stay in the table. A record of what *didn't* ship is as useful as the record of what did. Every column maps to an MLflow idea: a run (row), params (`hyperparameters`), metrics (`metrics`), an artifact (`model_text`), a registry alias (`status`). Students who understand this table understand the MLflow Model Registry.
+Rejected runs stay in the table. A record of what *didn't* ship is as useful as the record of what did. Every column maps to an MLflow idea: a run (row), params (`hyperparameters`), metrics (`metrics`), a registry alias (`status`). Students who understand this table understand the MLflow Model Registry.
+
+Forecasts go to `market_data.hourly_forecasts`, one row per checkpoint and model (`model_id` 0 is the zero-return baseline, used until a champion exists). The prediction flow fills in `actual_close` and `actual_return_pct` once the target bar arrives, and logs each model's live error next to the baseline's. That is the start of monitoring.
 
 ## The production gate
 
-A new model goes to production only if it is **measurably better** than the model already running. Otherwise every weekly retrain would swap models on noise.
+New settings go to production only if they pass the gate. Otherwise every weekly retrain would swap models on noise.
 
 ```mermaid
 flowchart TD
-    A["Saturday: build the dataset<br/>from Silver and Gold"] --> B["Hold out the gate window:<br/>checkpoints since the champion's training cutoff"]
-    B --> C["Optuna tuning for XGBoost and LightGBM<br/>on the data before the gate window.<br/>Keep the better one as the candidate"]
-    C --> D["Score on the gate window:<br/>candidate, current champion, zero-return baseline"]
-    D --> E{"Passes every<br/>gate rule?"}
+    A["Saturday: build the dataset<br/>from stored Silver bars"] --> B["Hold out the gate window:<br/>the last four weeks of checkpoints"]
+    B --> C["Optuna + time-ordered K-fold for XGBoost and LightGBM<br/>on the data before the window.<br/>Keep the better one as the candidate"]
+    C --> D["Train the candidate's and the champion's settings<br/>on the same data, then score both,<br/>and the zero baseline, on the window"]
+    D --> E{"Passes<br/>both gates?"}
     E -->|"Yes"| F["Insert as champion,<br/>retire the old one,<br/>in one transaction"]
     E -->|"No"| G["Insert as rejected,<br/>with the reason.<br/>The champion keeps running"]
 ```
 
-**The gate rules.** Keep them few and write them down:
+**The gate rules,** in `gate_decision` in [`flows/training.py`](../src/market_data/flows/training.py):
 
-1. **Fair comparison.** Score the candidate and the current champion on the **same** checkpoints, ones that *neither* model trained on. The champion was trained up to its own cutoff, so the gate window starts there.
-2. **Beat the baseline.** The candidate's mean absolute error must be lower than always predicting a zero return.
-3. **Beat the champion by a margin**, for example 2 % lower MAE. A tiny win on one noisy week isn't evidence. On the first run there is no champion, so rule 2 decides alone.
-4. **Sanity checks.** Enough gate examples (for example at least 15 checkpoints), no missing predictions, and the same feature columns that the prediction flow will send.
+1. **Fair comparison.** The candidate and the champion's settings are trained on the same data and scored on the same four weeks of checkpoints, which neither trained on.
+2. **Gate 1, against the baseline.** The candidate's mean absolute error may be at most `baseline_tolerance` worse than always predicting a zero return.
+3. **Gate 2, against the champion.** It may be at most `champion_tolerance` worse than the current champion. On the first run there is no champion, so gate 1 decides alone.
+4. **Sanity checks.** At least 15 gate checkpoints, and no missing predictions.
+
+**The tolerances are lenient on purpose: 3 % and 1 %.** On real gold, six-hour returns are close to unpredictable from price history, so a tuned model usually lands within a few percent of "predict zero", sometimes behind it. Strict rules would reject every candidate, and class would never see a promotion. In a real system, set both tolerances to 0 or below, so a candidate must actually *win*. Both are flow parameters, so you can tighten them from the Prefect UI without a code change. Try it in class and watch the gate reject.
 
 ### Hyperparameter tuning: the industry standard
 

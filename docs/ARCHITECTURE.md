@@ -103,3 +103,28 @@ Start at [`ingest_hourly_gold`](../src/market_data/flows/hourly_ingestion.py), t
 ## Handoff to the ML workshop
 
 The MLOps workshop starts with live hourly Silver and Gold joined on `(symbol, bar_start_utc)`. The [MLOps handoff](MLOPS.md) defines the forecast checkpoint, training target, and time split.
+
+## Training and prediction
+
+```mermaid
+flowchart LR
+    S[("hourly_prices<br/>Silver")] --> F["add_model_features<br/>build_examples"]
+    F --> T["model-training, Saturday<br/>Optuna + K-fold, production gate"]
+    T --> R[("model_registry<br/>hyperparameters, status")]
+    S --> P["return-forecast, after each ingestion<br/>retrain with the champion's settings"]
+    R --> P
+    P --> O[("hourly_forecasts<br/>scored when the target arrives")]
+```
+
+The same design rule holds: Prefect tasks orchestrate, and plain functions in `ml/` do the work. Read them in this order, alongside the [ML lifecycle notebook](../notebooks/02_ml_lifecycle.ipynb), which calls the same functions:
+
+| Read | What to look for |
+| --- | --- |
+| 1. [ml/dataset.py](../src/market_data/ml/dataset.py) | `checkpoint_inputs` and `build_examples`: what is known at a checkpoint, and where the target comes from |
+| 2. [ml/features.py](../src/market_data/ml/features.py) | `add_model_features`: every feature is trailing, and training and prediction both call it |
+| 3. [ml/evaluate.py](../src/market_data/ml/evaluate.py) | `split_at` drops training targets that reach into the test period. `score` is the one metric table every model gets |
+| 4. [ml/train.py](../src/market_data/ml/train.py) | `make_model` and `suggest_params` per library, then `tune` (Optuna + time-ordered K-fold) and `tune_all` (the model loop) |
+| 5. [flows/training.py](../src/market_data/flows/training.py) | `gate_decision`, then `train_return_model` |
+| 6. [ml/registry.py](../src/market_data/ml/registry.py) | `record_model` retires the old champion and inserts the new one in one transaction |
+| 7. [flows/prediction.py](../src/market_data/flows/prediction.py) | `make_forecasts`: champion or baseline, retrain, predict, skip checkpoints that already have a forecast |
+| 8. [test_ml.py](../tests/test_ml.py) and [test_ml_flows.py](../tests/test_ml_flows.py) | The point-in-time tests: changing future bars must not change any earlier feature |
